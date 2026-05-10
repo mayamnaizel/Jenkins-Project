@@ -1,0 +1,54 @@
+// BONUS CHALLENGE -- This pipeline has intentional bugs.
+// Your task: read each stage carefully, find what is wrong, and fix it.
+// There are exactly 3 bugs. Good luck.
+
+pipeline {
+    agent any
+
+    environment {
+        REGISTRY   = "localhost:5001"
+        IMAGE_NAME = "flask-lab-app"
+        IMAGE_TAG  = "${BUILD_NUMBER}"
+        FULL_IMAGE = "${REGISTRY}/${IMAGE_NAME}:${IMAGE_TAG}"
+    }
+
+    stages {
+
+        stage("Build") {
+            steps {
+                echo "Building image..."
+                // BUG 1: the build context path is wrong
+                sh "docker build -t ${FULL_IMAGE} ./src"
+            }
+        }
+
+        stage("Test") {
+            steps {
+                echo "Running tests..."
+                sh """
+                    docker run --rm \
+                        ${FULL_IMAGE} \
+                        python -m pytest tests/ -v
+                """
+                // BUG 2: the test file is named test_app.py and lives at the root
+                // of the image workdir, not inside a tests/ directory.
+                // What needs to change?
+            }
+        }
+
+        stage("Push") {
+            steps {
+                echo "Pushing to registry..."
+                // BUG 3: the image name used here does not match what was built above
+                sh "docker push ${REGISTRY}/flask-app:${IMAGE_TAG}"
+            }
+        }
+
+    }
+
+    post {
+        failure {
+            echo "Something went wrong. Re-read each stage and compare with the working Jenkinsfile."
+        }
+    }
+}
